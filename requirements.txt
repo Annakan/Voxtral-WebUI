@@ -11,7 +11,7 @@
 
 
 torch
-torchaudio
+torchaudio<2.9
 git+https://github.com/jhj0517/jhj0517-whisper.git
 faster-whisper==1.1.1
 accelerate
@@ -19,8 +19,8 @@ git+https://github.com/huggingface/transformers.git
 mistral-common[audio]
 librosa
 soundfile
-gradio
-gradio-i18n==0.3.0
+gradio<=5.34.0
+gradio-i18n
 pytubefix
 ruamel.yaml==0.18.6
 pyannote.audio==3.3.2
