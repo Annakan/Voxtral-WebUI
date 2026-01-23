@@ -21,6 +21,8 @@ from modules.voxtral_pipeline import (
     VadParams,
     DiarizationParams,
     BGMSeparationParams,
+    VOXTRAL_MODELS,
+    DEFAULT_VOXTRAL_MODEL,
 )
 from modules.utils.logger import get_logger
 
@@ -165,6 +167,10 @@ All parameters except `file` are optional and have sensible defaults.
             description="Response format: 'json' for structured data, 'text' for plain formatted text",
         ),
         # Voxtral parameters
+        model: str = Form(
+            default=DEFAULT_VOXTRAL_MODEL,
+            description=f"Voxtral model to use. Available: {', '.join(VOXTRAL_MODELS.keys())}",
+        ),
         language: Optional[str] = Form(
             default=None,
             description="Language code (e.g., 'en', 'fr', 'es'). Leave empty for auto-detection",
@@ -258,6 +264,7 @@ All parameters except `file` are optional and have sensible defaults.
             result = pipeline.transcribe(
                 audio=temp_file.name,
                 voxtral_params=VoxtralParams(
+                    model_size=model,
                     language=language,
                     temperature=temperature,
                     max_new_tokens=max_new_tokens,
@@ -308,8 +315,8 @@ All parameters except `file` are optional and have sensible defaults.
             )
 
         except Exception as e:
-            logger.error(f"Transcription failed: {e}")
-            raise HTTPException(status_code=500, detail=str(e))
+            logger.exception("Transcription failed")
+            raise HTTPException(status_code=500, detail=str(e) or repr(e))
 
         finally:
             if temp_file and os.path.exists(temp_file.name):

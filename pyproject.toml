@@ -36,6 +36,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["modules"]
 
-[tool.uv.sources]
-transformers = { git = "https://github.com/huggingface/transformers.git" }
-uvr = { git = "https://github.com/jhj0517/ultimatevocalremover_api.git" }
+#[tool.uv.sources]
+#transformers = { git = "https://github.com/huggingface/transformers.git" }
+#uvr = { git = "https://github.com/jhj0517/ultimatevocalremover_api.git" }

@@ -36,6 +36,14 @@ from modules.diarize.diarizer import Diarizer
 
 logger = get_logger()
 
+# Supported Voxtral models registry
+VOXTRAL_MODELS = {
+    "voxtral-mini": "mistralai/Voxtral-Mini-3B-2507",
+    "voxtral-small": "mistralai/Voxtral-Small-24B-2507",
+}
+
+DEFAULT_VOXTRAL_MODEL = "voxtral-mini"
+
 try:
     from transformers import VoxtralForConditionalGeneration, AutoProcessor
 
@@ -55,7 +63,7 @@ except ImportError:
 class VoxtralParams:
     """Parameters for Voxtral transcription model."""
 
-    model_size: str = "voxtral-mini-3b"
+    model_size: str = DEFAULT_VOXTRAL_MODEL
     language: Optional[str] = None  # None = auto-detect
     temperature: float = 0.0
     max_new_tokens: int = 32000
@@ -180,7 +188,7 @@ class VoxtralPipeline:
         self.model = None
         self.processor = None
         self.current_model_size = None
-        self.repo_id = "mistralai/Voxtral-Mini-3B-2507"
+        self.repo_id = None
         self.device = self._get_device()
 
         # Sub-components (lazy loaded)
@@ -425,7 +433,16 @@ class VoxtralPipeline:
         if self.model is not None and self.current_model_size == params.model_size:
             return
 
-        logger.info(f"Loading Voxtral model: {params.model_size}")
+        # Validate and resolve model_size to repo_id
+        model_size = params.model_size
+        if model_size not in VOXTRAL_MODELS:
+            available = ", ".join(VOXTRAL_MODELS.keys())
+            raise ValueError(
+                f"Unknown model '{model_size}'. Available models: {available}"
+            )
+
+        self.repo_id = VOXTRAL_MODELS[model_size]
+        logger.info(f"Loading Voxtral model: {model_size} ({self.repo_id})")
 
         # Determine compute type
         compute_type = params.compute_type

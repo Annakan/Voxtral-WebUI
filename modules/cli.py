@@ -43,6 +43,14 @@ def transcribe(
         typer.Option("--format", "-f", help="Output format: text or json"),
     ] = "text",
     # Voxtral parameters
+    model: Annotated[
+        str,
+        typer.Option(
+            "--model",
+            "-m",
+            help="Voxtral model: voxtral-mini (default), voxtral-small",
+        ),
+    ] = "voxtral-mini",
     language: Annotated[
         Optional[str],
         typer.Option(
@@ -162,6 +170,7 @@ def transcribe(
         result = pipeline.transcribe(
             audio=str(file),
             voxtral_params=VoxtralParams(
+                model_size=model,
                 language=language,
                 temperature=temperature,
                 max_new_tokens=max_new_tokens,
