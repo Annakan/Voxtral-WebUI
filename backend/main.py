@@ -83,10 +83,10 @@ app.include_router(bgm_separation_router)
 app.include_router(task_router)
 
 
-@app.get("/", response_class=RedirectResponse, include_in_schema=False)
-async def index():
-    """
-    Redirect to the documentation. Defaults to Swagger UI.
-    You can also check the /redoc with redoc style: https://github.com/Redocly/redoc
-    """
-    return "/docs"
+# @app.get("/", response_class=RedirectResponse, include_in_schema=False)
+# async def index():
+#     """
+#     Redirect to the documentation. Defaults to Swagger UI.
+#     You can also check the /redoc with redoc style: https://github.com/Redocly/redoc
+#     """
+#     return "/docs"

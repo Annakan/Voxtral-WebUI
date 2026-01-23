@@ -2,7 +2,9 @@ import os
 import argparse
 import gradio as gr
 from gradio_i18n import Translate, gettext as _
-import yaml
+import uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from modules.utils.paths import (FASTER_WHISPER_MODELS_DIR, DIARIZATION_MODELS_DIR, OUTPUT_DIR, WHISPER_MODELS_DIR,
                                  INSANELY_FAST_WHISPER_MODELS_DIR, VOXTRAL_MODELS_DIR, NLLB_MODELS_DIR, DEFAULT_PARAMETERS_CONFIG_PATH,
@@ -306,10 +308,15 @@ class App:
                                                          self.args.output_dir, "UVR", "vocals"
                                                      )))
 
+        # Mount REST API routes if --api flag is enabled
+        if self.args.api:
+            # Access Gradio's underlying FastAPI app and mount API routes
+            self.mount_api_routes(self.app.app)
+
         # Launch the app with optional gradio settings
         args = self.args
         self.app.queue(
-            api_open=args.api_open
+            api_open=args.api_open or args.api
         ).launch(
             share=args.share,
             server_name=args.server_name,
@@ -331,6 +338,53 @@ class App:
         else:
             os.makedirs(folder_path, exist_ok=True)
             logger.info(f"The directory path {folder_path} has newly created.")
+
+    def mount_api_routes(self, fastapi_app: FastAPI):
+        """Mount the backend API routers onto the provided FastAPI app."""
+        from backend.db.db_instance import init_db
+        from backend.routers.transcription.router import transcription_router
+        from backend.routers.vad.router import vad_router
+        from backend.routers.bgm_separation.router import bgm_separation_router
+        from backend.routers.task.router import task_router
+
+        init_db()
+
+        fastapi_app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
+            allow_headers=["*"],
+        )
+
+        fastapi_app.include_router(transcription_router)
+        fastapi_app.include_router(vad_router)
+        fastapi_app.include_router(bgm_separation_router)
+        fastapi_app.include_router(task_router)
+
+        logger.info("API routes mounted: /transcription, /vad, /bgm-separation, /task")
+        logger.info("OpenAPI documentation available at /docs and /redoc")
+
+    def run_api_only(self):
+        """Run FastAPI server without Gradio UI."""
+        api_app = FastAPI(
+            title="Voxtral-WebUI API",
+            description="REST API for Voxtral-WebUI transcription services",
+            version="0.1.0",
+        )
+        self.mount_api_routes(api_app)
+
+        host = self.args.server_name or "0.0.0.0"
+        port = self.args.server_port or 8000
+
+        logger.info(f"Starting API-only server at http://{host}:{port}")
+        uvicorn.run(
+            api_app,
+            host=host,
+            port=port,
+            ssl_keyfile=self.args.ssl_keyfile,
+            ssl_certfile=self.args.ssl_certfile,
+        )
 
 
 parser = argparse.ArgumentParser()
@@ -371,8 +425,15 @@ parser.add_argument('--nllb_model_dir', type=str, default=NLLB_MODELS_DIR,
 parser.add_argument('--uvr_model_dir', type=str, default=UVR_MODELS_DIR,
                     help='Directory path of the UVR model')
 parser.add_argument('--output_dir', type=str, default=OUTPUT_DIR, help='Directory path of the outputs')
+parser.add_argument('--api', type=str2bool, default=False, nargs='?', const=True,
+                    help='Enable REST API endpoints alongside Gradio UI')
+parser.add_argument('--api_only', type=str2bool, default=False, nargs='?', const=True,
+                    help='Run only the REST API server without Gradio UI')
 _args = parser.parse_args()
 
 if __name__ == "__main__":
     app = App(args=_args)
-    app.launch()
+    if _args.api_only:
+        app.run_api_only()
+    else:
+        app.launch()
