@@ -12,9 +12,11 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+
 def exact_div(x, y):
     assert x % y == 0
     return x // y
+
 
 # hard-coded audio hyperparameters
 SAMPLE_RATE = 16000
@@ -66,8 +68,10 @@ def load_audio(file: Union[str, np.ndarray], sr: int = SAMPLE_RATE) -> np.ndarra
             if platform.system() == "Windows":
                 ffmpeg_cmd = shutil.which("ffmpeg.exe")
             if ffmpeg_cmd is None:
-                raise RuntimeError("ffmpeg not found. Please install ffmpeg and ensure it's in your PATH.")
-        
+                raise RuntimeError(
+                    "ffmpeg not found. Please install ffmpeg and ensure it's in your PATH."
+                )
+
         cmd = [
             ffmpeg_cmd,
             "-nostdin",
@@ -93,7 +97,6 @@ def load_audio(file: Union[str, np.ndarray], sr: int = SAMPLE_RATE) -> np.ndarra
             os.remove(temp_file_path)
 
     return np.frombuffer(out, np.int16).flatten().astype(np.float32) / 32768.0
-
 
 
 def pad_or_trim(array, length: int = N_SAMPLES, *, axis: int = -1):

@@ -1,36 +1,41 @@
 [project]
 name = "voxtral-webui"
 version = "0.1.0"
-description = "Add your description here"
+description = "Simplified audio transcription and diarization API using Voxtral"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "accelerate>=1.12.0",
     "faster-whisper==1.1.1",
-    "gradio<=5.34.0",
-    "gradio-i18n==0.3.0",
     "librosa>=0.11.0",
     "mistral-common[audio]>=1.8.8",
-    "openai-whisper",
     "pyannote-audio==3.3.2",
-    "pyrubberband",
-    "pytubefix>=10.3.6",
-    "ruamel-yaml==0.18.6",
     "soundfile>=0.13.1",
     "torch>=2.5.1",
     "torchaudio<2.9",
     "transformers",
     "uvr",
-    "typer-slim>=0.21.1",
     "python-dotenv>=1.2.1",
     "uvicorn>=0.40.0",
-    "sqlalchemy>=2.0.46",
-    "sqlmodel>=0.0.31",
     "pydantic>=2.11.10",
+    "python-multipart>=0.0.20",
+    "fastapi>=0.115.0",
+    "typer>=0.12.0",
 ]
 
+[project.scripts]
+voxtral = "modules.cli:main"
+
+[tool.uv]
+package = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["modules"]
+
 [tool.uv.sources]
-openai-whisper = { git = "https://github.com/jhj0517/jhj0517-whisper.git" }
 transformers = { git = "https://github.com/huggingface/transformers.git" }
 uvr = { git = "https://github.com/jhj0517/ultimatevocalremover_api.git" }
-pyrubberband = { git = "https://github.com/jhj0517/pyrubberband.git" }

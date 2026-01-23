@@ -3,13 +3,9 @@
 from faster_whisper.vad import VadOptions, get_vad_model
 import numpy as np
 from typing import BinaryIO, Union, List, Optional, Tuple
-import warnings
-import bisect
 import faster_whisper
 from faster_whisper.transcribe import SpeechTimestampsMap
-import gradio as gr
-
-from modules.whisper.data_classes import *
+from modules.schemas.data_classes import Segment
 
 
 class SileroVAD:
@@ -18,11 +14,11 @@ class SileroVAD:
         self.window_size_samples = 512
         self.model = None
 
-    def run(self,
-            audio: Union[str, BinaryIO, np.ndarray],
-            vad_parameters: VadOptions,
-            progress: gr.Progress = gr.Progress()
-            ) -> Tuple[np.ndarray, List[dict]]:
+    def run(
+        self,
+        audio: Union[str, BinaryIO, np.ndarray],
+        vad_parameters: VadOptions,
+    ) -> Tuple[np.ndarray, List[dict]]:
         """
         Run VAD
 
@@ -32,8 +28,6 @@ class SileroVAD:
             Audio path or file binary or Audio numpy array
         vad_parameters:
             Options for VAD processing.
-        progress: gr.Progress
-            Indicator to show progress directly in gradio.
 
         Returns
         ----------
@@ -48,9 +42,6 @@ class SileroVAD:
         if not isinstance(audio, np.ndarray):
             audio = faster_whisper.decode_audio(audio, sampling_rate=sampling_rate)
 
-        duration = audio.shape[0] / sampling_rate
-        duration_after_vad = duration
-
         if vad_parameters is None:
             vad_parameters = VadOptions()
         elif isinstance(vad_parameters, dict):
@@ -58,11 +49,9 @@ class SileroVAD:
         speech_chunks = self.get_speech_timestamps(
             audio=audio,
             vad_options=vad_parameters,
-            progress=progress
         )
 
         audio = self.collect_chunks(audio, speech_chunks)
-        duration_after_vad = audio.shape[0] / sampling_rate
 
         return audio, speech_chunks
 
@@ -70,7 +59,6 @@ class SileroVAD:
         self,
         audio: np.ndarray,
         vad_options: Optional[VadOptions] = None,
-        progress: gr.Progress = gr.Progress(),
         **kwargs,
     ) -> List[dict]:
         """This method is used for splitting long audios into speech chunks using silero VAD.
@@ -79,7 +67,6 @@ class SileroVAD:
           audio: One dimensional float array.
           vad_options: Options for VAD processing.
           kwargs: VAD options passed as keyword arguments for backward compatibility.
-          progress: Gradio progress to indicate progress.
 
         Returns:
           List of dicts containing begin and end samples of each speech chunk.
@@ -101,9 +88,9 @@ class SileroVAD:
         min_speech_samples = self.sampling_rate * min_speech_duration_ms / 1000
         speech_pad_samples = self.sampling_rate * speech_pad_ms / 1000
         max_speech_samples = (
-                self.sampling_rate * max_speech_duration_s
-                - window_size_samples
-                - 2 * speech_pad_samples
+            self.sampling_rate * max_speech_duration_s
+            - window_size_samples
+            - 2 * speech_pad_samples
         )
         min_silence_samples = self.sampling_rate * min_silence_duration_ms / 1000
         min_silence_samples_at_max_speech = self.sampling_rate * 98 / 1000
@@ -138,8 +125,9 @@ class SileroVAD:
                 continue
 
             if (
-                    triggered
-                    and (window_size_samples * i) - current_speech["start"] > max_speech_samples
+                triggered
+                and (window_size_samples * i) - current_speech["start"]
+                > max_speech_samples
             ):
                 if prev_end:
                     current_speech["end"] = prev_end
@@ -163,14 +151,16 @@ class SileroVAD:
                 if not temp_end:
                     temp_end = window_size_samples * i
                 # condition to avoid cutting in very short silence
-                if (window_size_samples * i) - temp_end > min_silence_samples_at_max_speech:
+                if (
+                    window_size_samples * i
+                ) - temp_end > min_silence_samples_at_max_speech:
                     prev_end = temp_end
                 if (window_size_samples * i) - temp_end < min_silence_samples:
                     continue
                 else:
                     current_speech["end"] = temp_end
                     if (
-                            current_speech["end"] - current_speech["start"]
+                        current_speech["end"] - current_speech["start"]
                     ) > min_speech_samples:
                         speeches.append(current_speech)
                     current_speech = {}
@@ -179,8 +169,8 @@ class SileroVAD:
                     continue
 
         if (
-                current_speech
-                and (audio_length_samples - current_speech["start"]) > min_speech_samples
+            current_speech
+            and (audio_length_samples - current_speech["start"]) > min_speech_samples
         ):
             current_speech["end"] = audio_length_samples
             speeches.append(current_speech)
@@ -218,7 +208,9 @@ class SileroVAD:
         if not chunks:
             return np.array([], dtype=np.float32)
 
-        return np.concatenate([audio[chunk["start"]: chunk["end"]] for chunk in chunks])
+        return np.concatenate(
+            [audio[chunk["start"] : chunk["end"]] for chunk in chunks]
+        )
 
     @staticmethod
     def format_timestamp(
@@ -239,9 +231,7 @@ class SileroVAD:
         milliseconds -= seconds * 1_000
 
         hours_marker = f"{hours:02d}:" if always_include_hours or hours > 0 else ""
-        return (
-            f"{hours_marker}{minutes:02d}:{seconds:02d}{decimal_marker}{milliseconds:03d}"
-        )
+        return f"{hours_marker}{minutes:02d}:{seconds:02d}{decimal_marker}{milliseconds:03d}"
 
     def restore_speech_timestamps(
         self,
@@ -274,4 +264,3 @@ class SileroVAD:
                 segment.end = ts_map.get_original_time(segment.end)
 
         return segments
-

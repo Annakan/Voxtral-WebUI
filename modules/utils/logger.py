@@ -10,12 +10,10 @@ def get_logger(name: Optional[str] = None):
     if not logger.handlers:
         logger.setLevel(logging.INFO)
 
-        formatter = logging.Formatter(
-            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-        )
-
         handler = logging.StreamHandler()
-        # handler.setFormatter(formatter)
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+        )
 
         logger.addHandler(handler)
 

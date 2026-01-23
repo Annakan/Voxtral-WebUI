@@ -9,13 +9,11 @@ import gc
 from modules.utils.paths import DIARIZATION_MODELS_DIR
 from modules.diarize.diarize_pipeline import DiarizationPipeline, assign_word_speakers
 from modules.diarize.audio_loader import load_audio
-from modules.whisper.data_classes import *
+from modules.schemas.data_classes import Segment
 
 
 class Diarizer:
-    def __init__(self,
-                 model_dir: str = DIARIZATION_MODELS_DIR
-                 ):
+    def __init__(self, model_dir: str = DIARIZATION_MODELS_DIR):
         self.device = self.get_device()
         self.available_device = self.get_available_device()
         self.compute_type = "float16"
@@ -23,14 +21,15 @@ class Diarizer:
         os.makedirs(self.model_dir, exist_ok=True)
         self.pipe = None
 
-    def run(self,
-            audio: Union[str, BinaryIO, np.ndarray],
-            transcribed_result: List[Segment],
-            use_auth_token: str,
-            device: Optional[str] = None,
-            min_speakers: Optional[int] = None,
-            max_speakers: Optional[int] = None
-            ) -> Tuple[List[Segment], float]:
+    def run(
+        self,
+        audio: Union[str, BinaryIO, np.ndarray],
+        transcribed_result: List[Segment],
+        use_auth_token: str,
+        device: Optional[str] = None,
+        min_speakers: Optional[int] = None,
+        max_speakers: Optional[int] = None,
+    ) -> Tuple[List[Segment], float]:
         """
         Diarize transcribed result as a post-processing
 
@@ -63,17 +62,15 @@ class Diarizer:
             device = self.device
 
         if device != self.device or self.pipe is None:
-            self.update_pipe(
-                device=device,
-                use_auth_token=use_auth_token
-            )
+            self.update_pipe(device=device, use_auth_token=use_auth_token)
 
         audio = load_audio(audio)
 
-        diarization_segments = self.pipe(audio, min_speakers=min_speakers, max_speakers=max_speakers)
+        diarization_segments = self.pipe(
+            audio, min_speakers=min_speakers, max_speakers=max_speakers
+        )
         diarized_result = assign_word_speakers(
-            diarization_segments,
-            {"segments": transcribed_result}
+            diarization_segments, {"segments": transcribed_result}
         )
 
         segments_result = []
@@ -82,19 +79,18 @@ class Diarizer:
             if "speaker" in segment:
                 speaker = segment["speaker"]
             diarized_text = speaker + "|" + segment["text"].strip()
-            segments_result.append(Segment(
-                start=segment["start"],
-                end=segment["end"],
-                text=diarized_text
-            ))
+            segments_result.append(
+                Segment(start=segment["start"], end=segment["end"], text=diarized_text)
+            )
 
         elapsed_time = time.time() - start_time
         return segments_result, elapsed_time
 
-    def update_pipe(self,
-                    use_auth_token: Optional[str] = None,
-                    device: Optional[str] = None,
-                    ):
+    def update_pipe(
+        self,
+        use_auth_token: Optional[str] = None,
+        device: Optional[str] = None,
+    ):
         """
         Set pipeline for diarization
 
@@ -112,11 +108,10 @@ class Diarizer:
 
         os.makedirs(self.model_dir, exist_ok=True)
 
-        if (not os.listdir(self.model_dir) and
-                not use_auth_token):
+        if not os.listdir(self.model_dir) and not use_auth_token:
             print(
                 "\nFailed to diarize. You need huggingface token and agree to their requirements to download the diarization model.\n"
-                "Go to \"https://huggingface.co/pyannote/speaker-diarization-3.1\" and follow their instructions to download the model.\n"
+                'Go to "https://huggingface.co/pyannote/speaker-diarization-3.1" and follow their instructions to download the model.\n'
             )
             return
 
@@ -124,9 +119,7 @@ class Diarizer:
         # Disable redundant torchvision warning message
         logger.disabled = True
         self.pipe = DiarizationPipeline(
-            use_auth_token=use_auth_token,
-            device=device,
-            cache_dir=self.model_dir
+            use_auth_token=use_auth_token, device=device, cache_dir=self.model_dir
         )
         logger.disabled = False
 
@@ -138,7 +131,7 @@ class Diarizer:
         if self.device == "cuda":
             torch.cuda.empty_cache()
             # Use reset_peak_memory_stats instead of reset_max_memory_allocated
-            if hasattr(torch.cuda, 'reset_peak_memory_stats'):
+            if hasattr(torch.cuda, "reset_peak_memory_stats"):
                 torch.cuda.reset_peak_memory_stats()
             else:
                 torch.cuda.reset_max_memory_allocated()
