@@ -10,13 +10,6 @@ from typing import Optional
 import typer
 from typing_extensions import Annotated
 
-from modules.voxtral_pipeline import (
-    VoxtralPipeline,
-    VoxtralParams,
-    VadParams,
-    DiarizationParams,
-    BGMSeparationParams,
-)
 from modules.utils.logger import get_logger
 
 logger = get_logger()
@@ -154,6 +147,14 @@ def transcribe(
         voxtral transcribe interview.mp3 --max-speakers 2 --format json
     """
     try:
+        from modules.voxtral_pipeline import (
+            VoxtralPipeline,
+            VoxtralParams,
+            VadParams,
+            DiarizationParams,
+            BGMSeparationParams,
+        )
+
         logger.info(f"Transcribing: {file}")
 
         pipeline = VoxtralPipeline()
