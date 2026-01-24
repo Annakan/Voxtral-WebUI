@@ -26,6 +26,12 @@ from modules.voxtral_pipeline import (
     DEFAULT_VOXTRAL_MODEL,
     DEFAULT_QUANTIZATION,
 )
+
+# Default instances for single source of truth
+_DEFAULT_VOXTRAL = VoxtralParams()
+_DEFAULT_VAD = VadParams()
+_DEFAULT_DIARIZATION = DiarizationParams()
+_DEFAULT_BGM = BGMSeparationParams()
 from modules.utils.logger import get_logger
 
 logger = get_logger()
@@ -182,18 +188,20 @@ All parameters except `file` are optional and have sensible defaults.
             description="Language code (e.g., 'en', 'fr', 'es'). Leave empty for auto-detection",
         ),
         temperature: float = Form(
-            default=0.0,
+            default=_DEFAULT_VOXTRAL.temperature,
             ge=0.0,
             le=1.0,
             description="Sampling temperature. 0.0 for deterministic output",
         ),
         max_new_tokens: int = Form(
-            default=32000, gt=0, description="Maximum number of tokens to generate"
+            default=_DEFAULT_VOXTRAL.max_new_tokens,
+            gt=0,
+            description="Maximum number of tokens to generate",
         ),
         chunk_length: int = Form(
-            default=1500,
+            default=_DEFAULT_VOXTRAL.chunk_length,
             gt=0,
-            description="Chunk length in seconds for long audio (default: 1500 = 25 minutes)",
+            description="Chunk length in seconds for long audio",
         ),
         compute_type: Optional[str] = Form(
             default=None,
@@ -201,26 +209,34 @@ All parameters except `file` are optional and have sensible defaults.
         ),
         # VAD parameters
         vad_enabled: bool = Form(
-            default=False,
+            default=_DEFAULT_VAD.enabled,
             description="Enable Voice Activity Detection to filter silent parts",
         ),
         vad_threshold: float = Form(
-            default=0.5, ge=0.0, le=1.0, description="VAD speech detection threshold"
+            default=_DEFAULT_VAD.threshold,
+            ge=0.0,
+            le=1.0,
+            description="VAD speech detection threshold",
         ),
         vad_min_speech_duration_ms: int = Form(
-            default=250, ge=0, description="Minimum speech duration in milliseconds"
+            default=_DEFAULT_VAD.min_speech_duration_ms,
+            ge=0,
+            description="Minimum speech duration in milliseconds",
         ),
         vad_min_silence_duration_ms: int = Form(
-            default=2000, ge=0, description="Minimum silence duration to split segments"
+            default=_DEFAULT_VAD.min_silence_duration_ms,
+            ge=0,
+            description="Minimum silence duration to split segments",
         ),
         vad_speech_pad_ms: int = Form(
-            default=400,
+            default=_DEFAULT_VAD.speech_pad_ms,
             ge=0,
             description="Padding around speech segments in milliseconds",
         ),
         # Diarization parameters
         diarization_enabled: bool = Form(
-            default=True, description="Enable speaker diarization"
+            default=_DEFAULT_DIARIZATION.enabled,
+            description="Enable speaker diarization",
         ),
         diarization_hf_token: Optional[str] = Form(
             default=None,
@@ -231,27 +247,32 @@ All parameters except `file` are optional and have sensible defaults.
             description="Device for diarization: 'cuda', 'cpu', etc. Leave empty for auto-detection",
         ),
         diarization_min_speakers: int = Form(
-            default=1, ge=1, description="Minimum number of speakers to detect"
+            default=_DEFAULT_DIARIZATION.min_speakers,
+            ge=1,
+            description="Minimum number of speakers to detect",
         ),
         diarization_max_speakers: Optional[int] = Form(
-            default=None,
+            default=_DEFAULT_DIARIZATION.max_speakers,
             ge=1,
             description="Maximum number of speakers (leave empty for no limit)",
         ),
         # BGM separation parameters
         bgm_separation_enabled: bool = Form(
-            default=False,
+            default=_DEFAULT_BGM.enabled,
             description="Enable background music separation before transcription",
         ),
         bgm_model_name: str = Form(
-            default="UVR-MDX-NET-Inst_HQ_4", description="UVR model for BGM separation"
+            default=_DEFAULT_BGM.model_name,
+            description="UVR model for BGM separation",
         ),
         bgm_device: Optional[str] = Form(
             default=None,
             description="Device for BGM separation. Leave empty for auto-detection",
         ),
         bgm_segment_size: int = Form(
-            default=256, gt=0, description="Segment size for BGM separation"
+            default=_DEFAULT_BGM.segment_size,
+            gt=0,
+            description="Segment size for BGM separation",
         ),
     ):
         """Transcribe an audio file with optional preprocessing and diarization."""
