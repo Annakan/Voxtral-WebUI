@@ -69,6 +69,12 @@ class Diarizer:
         diarization_segments = self.pipe(
             audio, min_speakers=min_speakers, max_speakers=max_speakers
         )
+        
+        logging.getLogger("Voxtral-WebUI").info(
+            f"Diarizer: {len(transcribed_result)} transcription segments, "
+            f"{len(diarization_segments)} diarization segments"
+        )
+        
         diarized_result = assign_word_speakers(
             diarization_segments, {"segments": transcribed_result}
         )
@@ -119,7 +125,7 @@ class Diarizer:
         # Disable redundant torchvision warning message
         logger.disabled = True
         self.pipe = DiarizationPipeline(
-            use_auth_token=use_auth_token, device=device, cache_dir=self.model_dir
+            token=use_auth_token, device=device, cache_dir=self.model_dir
         )
         logger.disabled = False
 

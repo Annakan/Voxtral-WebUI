@@ -42,7 +42,15 @@ VOXTRAL_MODELS = {
     "voxtral-small": "mistralai/Voxtral-Small-24B-2507",
 }
 
+# Supported quantization options (requires bitsandbytes)
+QUANTIZATION_OPTIONS = {
+    "default": None,  # Full precision (bf16/fp16/fp32 based on compute_type)
+    "4bit": "4bit",   # 4-bit quantization (NF4)
+    "8bit": "8bit",   # 8-bit quantization
+}
+
 DEFAULT_VOXTRAL_MODEL = "voxtral-mini"
+DEFAULT_QUANTIZATION = "default"
 
 try:
     from transformers import VoxtralForConditionalGeneration, AutoProcessor
@@ -64,10 +72,11 @@ class VoxtralParams:
     """Parameters for Voxtral transcription model."""
 
     model_size: str = DEFAULT_VOXTRAL_MODEL
+    quantization: str = DEFAULT_QUANTIZATION  # 'default', '4bit', or '8bit'
     language: Optional[str] = None  # None = auto-detect
     temperature: float = 0.0
-    max_new_tokens: int = 32000
-    chunk_length: int = 1500  # seconds (25 minutes)
+    max_new_tokens: int = 8192  # Reduced from 32000 to save VRAM
+    chunk_length: int = 600  # seconds (10 minutes) - reduce for lower VRAM
     compute_type: Optional[str] = None  # None = auto-detect
 
 
@@ -188,6 +197,7 @@ class VoxtralPipeline:
         self.model = None
         self.processor = None
         self.current_model_size = None
+        self.current_quantization = None
         self.repo_id = None
         self.device = self._get_device()
 
@@ -430,10 +440,15 @@ class VoxtralPipeline:
 
     def _ensure_model_loaded(self, params: VoxtralParams):
         """Ensure Voxtral model is loaded with correct parameters."""
-        if self.model is not None and self.current_model_size == params.model_size:
+        # Check if we need to reload (model size or quantization changed)
+        if (
+            self.model is not None
+            and self.current_model_size == params.model_size
+            and self.current_quantization == params.quantization
+        ):
             return
 
-        # Validate and resolve model_size to repo_id
+        # Validate model_size
         model_size = params.model_size
         if model_size not in VOXTRAL_MODELS:
             available = ", ".join(VOXTRAL_MODELS.keys())
@@ -441,8 +456,20 @@ class VoxtralPipeline:
                 f"Unknown model '{model_size}'. Available models: {available}"
             )
 
+        # Validate quantization
+        quantization = params.quantization
+        if quantization not in QUANTIZATION_OPTIONS:
+            available = ", ".join(QUANTIZATION_OPTIONS.keys())
+            raise ValueError(
+                f"Unknown quantization '{quantization}'. Available: {available}"
+            )
+
+        # Offload existing model if switching
+        if self.model is not None:
+            self.offload()
+
         self.repo_id = VOXTRAL_MODELS[model_size]
-        logger.info(f"Loading Voxtral model: {model_size} ({self.repo_id})")
+        logger.info(f"Loading Voxtral model: {model_size} ({self.repo_id}), quantization: {quantization}")
 
         # Determine compute type
         compute_type = params.compute_type
@@ -458,12 +485,68 @@ class VoxtralPipeline:
         )
 
         self.processor = AutoProcessor.from_pretrained(self.repo_id)
-        self.model = VoxtralForConditionalGeneration.from_pretrained(
-            self.repo_id,
-            torch_dtype=dtype,
-            device_map=self.device,
-        )
+
+        # Load model with quantization if requested
+        if quantization == "4bit":
+            self.model = self._load_model_4bit(dtype)
+        elif quantization == "8bit":
+            self.model = self._load_model_8bit(dtype)
+        else:
+            # Default: full precision
+            self.model = VoxtralForConditionalGeneration.from_pretrained(
+                self.repo_id,
+                torch_dtype=dtype,
+                device_map=self.device,
+            )
+
         self.current_model_size = params.model_size
+        self.current_quantization = params.quantization
+
+    def _load_model_4bit(self, dtype: torch.dtype):
+        logger.info("Loading model with 4-bit quantization using bitsandbytes.")
+        """Load model with 4-bit quantization using bitsandbytes."""
+        try:
+            from transformers import BitsAndBytesConfig
+        except ImportError:
+            raise ImportError(
+                "bitsandbytes is required for 4-bit quantization. "
+                "Install with: pip install bitsandbytes"
+            )
+
+        bnb_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_compute_dtype=dtype,
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_quant_type="nf4",
+        )
+
+        return VoxtralForConditionalGeneration.from_pretrained(
+            self.repo_id,
+            quantization_config=bnb_config,
+            device_map="auto",
+        )
+
+    def _load_model_8bit(self, dtype: torch.dtype):
+        """Load model with 8-bit quantization using bitsandbytes."""
+        logger.info("Loading model with 8-bit quantization using bitsandbytes.")
+        try:
+            from transformers import BitsAndBytesConfig
+        except ImportError:
+            raise ImportError(
+                "bitsandbytes is required for 8-bit quantization. "
+                "Install with: pip install bitsandbytes"
+            )
+
+        bnb_config = BitsAndBytesConfig(
+            load_in_8bit=True,
+            llm_int8_enable_fp32_cpu_offload=True,
+        )
+
+        return VoxtralForConditionalGeneration.from_pretrained(
+            self.repo_id,
+            quantization_config=bnb_config,
+            device_map="auto",
+        )
 
     def _transcribe_audio(
         self,
@@ -535,12 +618,16 @@ class VoxtralPipeline:
         self, audio_path: str, language: str, params: VoxtralParams
     ) -> str:
         """Transcribe a single audio chunk."""
-        inputs = self.processor.apply_transcrition_request(
+        inputs = self.processor.apply_transcription_request(
             language=language,
             audio=audio_path,
             model_id=self.repo_id,
         )
         inputs = inputs.to(self.device, dtype=torch.bfloat16)
+
+        # Clear cache before generation to reduce fragmentation
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
         with torch.no_grad():
             outputs = self.model.generate(

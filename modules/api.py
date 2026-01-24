@@ -22,7 +22,9 @@ from modules.voxtral_pipeline import (
     DiarizationParams,
     BGMSeparationParams,
     VOXTRAL_MODELS,
+    QUANTIZATION_OPTIONS,
     DEFAULT_VOXTRAL_MODEL,
+    DEFAULT_QUANTIZATION,
 )
 from modules.utils.logger import get_logger
 
@@ -171,6 +173,10 @@ All parameters except `file` are optional and have sensible defaults.
             default=DEFAULT_VOXTRAL_MODEL,
             description=f"Voxtral model to use. Available: {', '.join(VOXTRAL_MODELS.keys())}",
         ),
+        quantization: str = Form(
+            default=DEFAULT_QUANTIZATION,
+            description=f"Quantization level. Available: {', '.join(QUANTIZATION_OPTIONS.keys())}. Use '4bit' or '8bit' for reduced memory usage (requires bitsandbytes)",
+        ),
         language: Optional[str] = Form(
             default=None,
             description="Language code (e.g., 'en', 'fr', 'es'). Leave empty for auto-detection",
@@ -260,11 +266,14 @@ All parameters except `file` are optional and have sensible defaults.
             temp_file.close()
 
             pipeline = get_pipeline()
+            
+            logger.info(f"API received diarization params: min_speakers={diarization_min_speakers}, max_speakers={diarization_max_speakers}")
 
             result = pipeline.transcribe(
                 audio=temp_file.name,
                 voxtral_params=VoxtralParams(
                     model_size=model,
+                    quantization=quantization,
                     language=language,
                     temperature=temperature,
                     max_new_tokens=max_new_tokens,
